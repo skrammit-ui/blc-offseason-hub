@@ -4282,9 +4282,10 @@ function refreshOverviewCounter() {
   const keptMap = keeperStore[currentTeam] || {};
   const teamPlayers = LEAGUE[currentTeam] || [];
   let mlb = 0, milb = 0;
-  Object.entries(keptMap).forEach(([pName, type]) => {
-    const p = teamPlayers.find(x => x.player === pName);
-    const treatMilb = type === 'milb' || (type === 'trade' && p && STATUS_MAP[p.status] === 'MiLB');
+  teamPlayers.forEach(p => {
+    const type = keptMap[p.player];
+    if (!type) return;
+    const treatMilb = type === 'milb' || (type === 'trade' && STATUS_MAP[p.status] === 'MiLB');
     if (treatMilb) milb++; else mlb++;
   });
   const total = mlb + milb;
@@ -4395,11 +4396,12 @@ function renderOverview(players, keptPlayers = {}, viewingOwn = true, managerNam
 
   const ownerKey   = ownerKeyFor(managerName);
 
-  // Keeper counter — mirrors Draft Planner summary bar
+  // Keeper counter — iterate players array (like Draft Planner) to avoid counting stale keeperStore entries
   let mlbKeptOv = 0, milbKeptOv = 0;
-  Object.entries(keptPlayers).forEach(([pName, type]) => {
-    const p = players.find(x => x.player === pName);
-    const treatMilb = type === 'milb' || (type === 'trade' && p && STATUS_MAP[p.status] === 'MiLB');
+  players.forEach(p => {
+    const type = keptPlayers[p.player];
+    if (!type) return;
+    const treatMilb = type === 'milb' || (type === 'trade' && STATUS_MAP[p.status] === 'MiLB');
     if (treatMilb) milbKeptOv++; else mlbKeptOv++;
   });
   const totalKeptOv   = mlbKeptOv + milbKeptOv;
