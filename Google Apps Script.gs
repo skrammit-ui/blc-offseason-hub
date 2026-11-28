@@ -2194,6 +2194,7 @@ function refreshFantraxRosters(ss, filterKey) {
 
   const [headers, ...rows] = sheet.getDataRange().getValues();
   const idIdx       = headers.indexOf('id');
+  const playerIdx   = headers.indexOf('player');
   const teamIdx     = headers.indexOf('teamKey');
   const mlbTeamIdx  = headers.indexOf('mlb_team');
   const posIdx      = headers.indexOf('position');
@@ -2226,6 +2227,7 @@ function refreshFantraxRosters(ss, filterKey) {
 
   let updated = 0;
   let notFound = 0;
+  const changes = []; // { player, field, from, to }
 
   Object.entries(rostersObj).forEach(([, teamData]) => {
     const ownerKey = nameToKey[String(teamData.teamName || '').toLowerCase()];
@@ -2268,26 +2270,36 @@ function refreshFantraxRosters(ss, filterKey) {
           return '';
         });
         sheet.appendRow(newRow);
-        idLookup[pid] = rows.length; // prevent duplicate inserts within same sync
+        idLookup[pid] = rows.length;
         rows.push(newRow);
+        changes.push({ player: meta.name || pid, field: 'added', to: ownerMap[ownerKey] || ownerKey });
         notFound++;
         return;
       }
 
-      const rowNum = rowIdx + 2; // +1 for header row, +1 for 1-based index
-      const meta   = playerMeta[pid] || {};
-      if (teamIdx     >= 0)                        sheet.getRange(rowNum, teamIdx     + 1).setValue(ownerKey);
-      if (mlbTeamIdx  >= 0 && meta.mlb_team)       sheet.getRange(rowNum, mlbTeamIdx  + 1).setValue(meta.mlb_team);
-      if (posIdx      >= 0 && pos)                 sheet.getRange(rowNum, posIdx      + 1).setValue(pos);
-      if (salIdx      >= 0 && salary != null)      sheet.getRange(rowNum, salIdx      + 1).setValue(salary);
-      if (statusIdx   >= 0 && status)              sheet.getRange(rowNum, statusIdx   + 1).setValue(status);
-      if (contractIdx >= 0 && contract)            sheet.getRange(rowNum, contractIdx + 1).setValue(contract);
+      const rowNum  = rowIdx + 2; // +1 for header row, +1 for 1-based index
+      const meta    = playerMeta[pid] || {};
+      const oldRow  = rows[rowIdx];
+      const name    = playerIdx >= 0 ? String(oldRow[playerIdx] || '').trim() : (meta.name || pid);
+
+      function logChange(field, oldVal, newVal) {
+        const o = String(oldVal || '').trim();
+        const n = String(newVal || '').trim();
+        if (n && o !== n) changes.push({ player: name, field: field, from: o, to: n });
+      }
+
+      if (teamIdx     >= 0) { logChange('team',     oldRow[teamIdx],     ownerKey);       sheet.getRange(rowNum, teamIdx     + 1).setValue(ownerKey); }
+      if (mlbTeamIdx  >= 0 && meta.mlb_team) { logChange('mlb_team', oldRow[mlbTeamIdx], meta.mlb_team); sheet.getRange(rowNum, mlbTeamIdx + 1).setValue(meta.mlb_team); }
+      if (posIdx      >= 0 && pos)            { logChange('position', oldRow[posIdx],     pos);           sheet.getRange(rowNum, posIdx     + 1).setValue(pos); }
+      if (salIdx      >= 0 && salary != null) {                                                           sheet.getRange(rowNum, salIdx     + 1).setValue(salary); }
+      if (statusIdx   >= 0 && status)         { logChange('status',   oldRow[statusIdx],  status);        sheet.getRange(rowNum, statusIdx  + 1).setValue(status); }
+      if (contractIdx >= 0 && contract)       { logChange('contract', oldRow[contractIdx],contract);      sheet.getRange(rowNum, contractIdx + 1).setValue(contract); }
       updated++;
     });
   });
 
-  Logger.log('refreshFantraxRosters: updated=' + updated + ' added=' + notFound);
-  return { ok: true, updated, added: notFound };
+  Logger.log('refreshFantraxRosters: updated=' + updated + ' added=' + notFound + ' changes=' + changes.length);
+  return { ok: true, updated, added: notFound, changes };
 }
 
 // ── Refresh draft results ─────────────────────────────────────────────────────
