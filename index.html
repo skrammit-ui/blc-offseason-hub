@@ -7963,10 +7963,34 @@ async function doFantraxRefresh() {
       if (r.message) parts.push(r.message);
       return `<div style="color:#22a366">✓ ${target}: ${parts.join(', ') || 'OK'}</div>`;
     });
-    resultsEl.innerHTML = lines.join('') || '<div style="color:var(--text-3)">No data returned.</div>';
+    // Roster change log
+    const rosterResult = (res.results || {}).rosters;
+    const rosterChanges = rosterResult && rosterResult.changes && rosterResult.changes.length
+      ? rosterResult.changes : [];
+    const FIELD_LABEL = { mlb_team: 'MLB team', team: 'Fantasy team', status: 'Status', position: 'Position', contract: 'Contract', added: 'Added' };
+    let changeHtml = '';
+    if (rosterChanges.length) {
+      const grouped = {};
+      rosterChanges.forEach(c => {
+        const label = FIELD_LABEL[c.field] || c.field;
+        (grouped[label] = grouped[label] || []).push(c);
+      });
+      changeHtml += `<div style="margin-top:10px;font-weight:600;font-size:11px;color:var(--text-2);border-top:1px solid var(--border);padding-top:8px">Roster changes (${rosterChanges.length})</div>`;
+      Object.entries(grouped).forEach(([label, items]) => {
+        changeHtml += `<div style="margin-top:6px;font-size:11px;font-weight:600;color:var(--text-3)">${escHtml(label)}</div>`;
+        items.forEach(c => {
+          const detail = c.field === 'added'
+            ? `→ <strong>${escHtml(c.to)}</strong>`
+            : `${escHtml(c.from)} → <strong>${escHtml(c.to)}</strong>`;
+          changeHtml += `<div style="font-size:11px;color:var(--text-2);padding:1px 0">${escHtml(c.player)}: ${detail}</div>`;
+        });
+      });
+    } else if (rosterResult && rosterResult.ok) {
+      changeHtml = `<div style="font-size:11px;color:var(--text-3);margin-top:6px">No roster changes detected.</div>`;
+    }
+    resultsEl.innerHTML = lines.join('') + changeHtml +
+      `<div style="margin-top:10px"><button class="btn btn-primary" style="font-size:11px;padding:4px 12px" onclick="location.reload()">↺ Reload app</button></div>`;
     resultsEl.style.display = 'block';
-    // Reload app data so the UI reflects updates
-    setTimeout(() => location.reload(), 2000);
   } catch(e) {
     statusEl.textContent = '⚠ ' + e.message;
     statusEl.style.color = '#c0392b';
