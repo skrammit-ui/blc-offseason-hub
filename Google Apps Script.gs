@@ -2195,6 +2195,7 @@ function refreshFantraxRosters(ss, filterKey) {
   const [headers, ...rows] = sheet.getDataRange().getValues();
   const idIdx       = headers.indexOf('id');
   const teamIdx     = headers.indexOf('teamKey');
+  const mlbTeamIdx  = headers.indexOf('mlb_team');
   const posIdx      = headers.indexOf('position');
   const salIdx      = headers.indexOf('salary');
   const statusIdx   = headers.indexOf('status');
@@ -2274,11 +2275,13 @@ function refreshFantraxRosters(ss, filterKey) {
       }
 
       const rowNum = rowIdx + 2; // +1 for header row, +1 for 1-based index
-      if (teamIdx     >= 0)                   sheet.getRange(rowNum, teamIdx     + 1).setValue(ownerKey);
-      if (posIdx      >= 0 && pos)            sheet.getRange(rowNum, posIdx      + 1).setValue(pos);
-      if (salIdx      >= 0 && salary != null) sheet.getRange(rowNum, salIdx      + 1).setValue(salary);
-      if (statusIdx   >= 0 && status)         sheet.getRange(rowNum, statusIdx   + 1).setValue(status);
-      if (contractIdx >= 0 && contract)       sheet.getRange(rowNum, contractIdx + 1).setValue(contract);
+      const meta   = playerMeta[pid] || {};
+      if (teamIdx     >= 0)                        sheet.getRange(rowNum, teamIdx     + 1).setValue(ownerKey);
+      if (mlbTeamIdx  >= 0 && meta.mlb_team)       sheet.getRange(rowNum, mlbTeamIdx  + 1).setValue(meta.mlb_team);
+      if (posIdx      >= 0 && pos)                 sheet.getRange(rowNum, posIdx      + 1).setValue(pos);
+      if (salIdx      >= 0 && salary != null)      sheet.getRange(rowNum, salIdx      + 1).setValue(salary);
+      if (statusIdx   >= 0 && status)              sheet.getRange(rowNum, statusIdx   + 1).setValue(status);
+      if (contractIdx >= 0 && contract)            sheet.getRange(rowNum, contractIdx + 1).setValue(contract);
       updated++;
     });
   });
