@@ -4142,6 +4142,7 @@ async function toggleKeeper(btn) {
   prefillFromKeepers(players);
   buildBuilderView(players);
   buildDraftPlanView(players);
+  refreshOverviewCounter();
 }
 
 // Status picker popover — all 5 options
@@ -4275,6 +4276,43 @@ function getKeptPlayers() {
 }
 
 // Render overview — single unified list sorted by Rd then Player name
+function refreshOverviewCounter() {
+  const el = document.getElementById('overview-keeper-counter');
+  if (!el) return;
+  const keptMap = keeperStore[currentTeam] || {};
+  const teamPlayers = LEAGUE[currentTeam] || [];
+  let mlb = 0, milb = 0;
+  Object.entries(keptMap).forEach(([pName, type]) => {
+    const p = teamPlayers.find(x => x.player === pName);
+    const treatMilb = type === 'milb' || (type === 'trade' && p && STATUS_MAP[p.status] === 'MiLB');
+    if (treatMilb) milb++; else mlb++;
+  });
+  const total = mlb + milb;
+  const overLimit = total > 40;
+  const milbOver  = Math.max(0, milb - 25);
+  const milbColor = milbOver ? '#d97706' : 'var(--blue)';
+  el.innerHTML = `
+    <div style="font-size:11px;color:var(--text-3)">
+      <span style="font-family:var(--mono);font-size:18px;font-weight:700;color:${overLimit ? 'var(--red)' : 'var(--navy)'}">${total}</span>
+      <span style="margin-left:4px">/ 40 keepers</span>
+    </div>
+    <div style="width:1px;height:28px;background:var(--border)"></div>
+    <div style="font-size:11px;color:var(--text-3)">
+      <span style="font-family:var(--mono);font-size:16px;font-weight:700;color:var(--green)">${mlb}</span>
+      <span style="margin-left:4px">MLB</span>
+    </div>
+    <div style="font-size:11px;color:var(--text-3);display:flex;align-items:center;gap:6px">
+      <span style="font-family:var(--mono);font-size:16px;font-weight:700;color:${milbColor}">${milb}</span>
+      <span>/ 25 MiLB spots</span>
+      ${milbOver ? `<span style="font-size:10px;font-weight:700;color:#92400e;background:#fef3c7;border:1px solid #fcd34d;border-radius:3px;padding:1px 5px">⚠ ${milbOver} over roster limit</span>` : ''}
+    </div>
+    <div style="width:1px;height:28px;background:var(--border)"></div>
+    <div style="font-size:11px;color:var(--text-3)">
+      <span style="font-family:var(--mono);font-size:16px;font-weight:700;color:${overLimit ? 'var(--red)' : 'var(--text-2)'}">${Math.max(0, 40 - total)}</span>
+      <span style="margin-left:4px">Open</span>
+    </div>`;
+}
+
 function renderOverview(players, keptPlayers = {}, viewingOwn = true, managerName = currentTeam) {
   const editable = IS_COMMISH;
 
@@ -4356,10 +4394,44 @@ function renderOverview(players, keptPlayers = {}, viewingOwn = true, managerNam
   }).join('');
 
   const ownerKey   = ownerKeyFor(managerName);
+
+  // Keeper counter — mirrors Draft Planner summary bar
+  let mlbKeptOv = 0, milbKeptOv = 0;
+  Object.entries(keptPlayers).forEach(([pName, type]) => {
+    const p = players.find(x => x.player === pName);
+    const treatMilb = type === 'milb' || (type === 'trade' && p && STATUS_MAP[p.status] === 'MiLB');
+    if (treatMilb) milbKeptOv++; else mlbKeptOv++;
+  });
+  const totalKeptOv   = mlbKeptOv + milbKeptOv;
+  const ovLimit       = totalKeptOv > 40;
+  const milbOverOv    = Math.max(0, milbKeptOv - 25);
+  const milbColorOv   = milbOverOv ? '#d97706' : 'var(--blue)';
+  const counterBar = totalKeptOv > 0 ? `
+    <div id="overview-keeper-counter" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:12px;padding:10px 12px;background:var(--bg);border-radius:6px;border:1px solid var(--border)">
+      <div style="font-size:11px;color:var(--text-3)">
+        <span style="font-family:var(--mono);font-size:18px;font-weight:700;color:${ovLimit ? 'var(--red)' : 'var(--navy)'}">${totalKeptOv}</span>
+        <span style="margin-left:4px">/ 40 keepers</span>
+      </div>
+      <div style="width:1px;height:28px;background:var(--border)"></div>
+      <div style="font-size:11px;color:var(--text-3)">
+        <span style="font-family:var(--mono);font-size:16px;font-weight:700;color:var(--green)">${mlbKeptOv}</span>
+        <span style="margin-left:4px">MLB</span>
+      </div>
+      <div style="font-size:11px;color:var(--text-3);display:flex;align-items:center;gap:6px">
+        <span style="font-family:var(--mono);font-size:16px;font-weight:700;color:${milbColorOv}">${milbKeptOv}</span>
+        <span>/ 25 MiLB spots</span>
+        ${milbOverOv ? `<span style="font-size:10px;font-weight:700;color:#92400e;background:#fef3c7;border:1px solid #fcd34d;border-radius:3px;padding:1px 5px">⚠ ${milbOverOv} over roster limit</span>` : ''}
+      </div>
+      <div style="width:1px;height:28px;background:var(--border)"></div>
+      <div style="font-size:11px;color:var(--text-3)">
+        <span style="font-family:var(--mono);font-size:16px;font-weight:700;color:${ovLimit ? 'var(--red)' : 'var(--text-2)'}">${Math.max(0, 40 - totalKeptOv)}</span>
+        <span style="margin-left:4px">Open</span>
+      </div>
+    </div>` : '';
+
   const overviewEl = document.getElementById('overview-content');
-  if (overviewEl) overviewEl.innerHTML = `
-    <table class="roster-tbl"><thead>${thead}</thead><tbody>${tbody}</tbody></table>
-  `;
+  if (overviewEl) overviewEl.innerHTML = counterBar +
+    `<table class="roster-tbl"><thead>${thead}</thead><tbody>${tbody}</tbody></table>`;
 
   // Restore keeper selections and sync to keeperStore
   if (!keeperStore[managerName]) keeperStore[managerName] = {};
